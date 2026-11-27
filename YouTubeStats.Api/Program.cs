@@ -43,6 +43,12 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();               // /openapi/v1.json
     app.MapScalarApiReference();    // /scalar  → interfaz para probar la API
+
+    app.UseSwaggerUI(options =>     // /swagger → Swagger UI sobre el documento OpenAPI nativo
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "YouTubeStats API v1");
+        options.RoutePrefix = "swagger";
+    });
 }
 
 app.UseHttpsRedirection();
