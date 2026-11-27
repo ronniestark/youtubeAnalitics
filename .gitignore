@@ -1,0 +1,12 @@
+# Build
+bin/
+obj/
+.vs/
+
+# Configuración y secretos (cadenas de conexión, API keys, contraseñas)
+appsettings.json
+appsettings.*.json
+secrets.json
+*.user
+.env
+.env.*
