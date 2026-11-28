@@ -10,6 +10,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<VideoStatsSnapshot> VideoStatsSnapshots => Set<VideoStatsSnapshot>();
     public DbSet<ChannelStatsSnapshot> ChannelStatsSnapshots => Set<ChannelStatsSnapshot>();
     public DbSet<ContentRecommendation> ContentRecommendations => Set<ContentRecommendation>();
+    public DbSet<YouTubeAuthToken> YouTubeAuthTokens => Set<YouTubeAuthToken>();
+
+    // Todas las fechas se leen como UTC (con "Z" en el JSON) en vez de Kind.Unspecified.
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,6 +48,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(v => v.ThumbnailUrl).HasMaxLength(500);
             e.Property(v => v.DefaultLanguage).HasMaxLength(16);
             e.Property(v => v.Source).HasConversion<string>().HasMaxLength(20);
+            e.Property(v => v.DiscoveryQuery).HasMaxLength(200);
+            e.Property(v => v.DiscoveryRegion).HasMaxLength(8);
 
             // Las propiedades calculadas no son columnas
             e.Ignore(v => v.EngagementRate);
@@ -82,6 +92,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
              .WithMany(c => c.Recommendations)
              .HasForeignKey(r => r.ChannelId)
              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- Token OAuth de YouTube Analytics (una sola cuenta conectada) ----------
+        modelBuilder.Entity<YouTubeAuthToken>(e =>
+        {
+            e.HasIndex(t => t.YouTubeChannelId).IsUnique();
+            e.Property(t => t.YouTubeChannelId).HasMaxLength(64).IsRequired();
+            e.Property(t => t.ChannelTitle).HasMaxLength(200).IsRequired();
+            // Los tokens cifrados con Data Protection son más largos que el token original.
+            e.Property(t => t.ProtectedRefreshToken).IsRequired();   // nvarchar(max)
+            e.Property(t => t.ProtectedAccessToken);                 // nvarchar(max)
+            e.Property(t => t.Scopes).HasMaxLength(1000).IsRequired();
         });
     }
 }

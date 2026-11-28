@@ -42,6 +42,12 @@ public class Video
 
     public VideoSource Source { get; set; } = VideoSource.Channel;
 
+    /// <summary>Tema de la búsqueda de Shorts virales que encontró este video (null = búsqueda general).</summary>
+    public string? DiscoveryQuery { get; set; }
+
+    /// <summary>País de esa búsqueda (MX, ES, US...).</summary>
+    public string? DiscoveryRegion { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime LastSyncedAt { get; set; } = DateTime.UtcNow;
 

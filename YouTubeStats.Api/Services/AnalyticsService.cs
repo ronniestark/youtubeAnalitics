@@ -39,17 +39,37 @@ public class AnalyticsService(AppDbContext db) : IAnalyticsService
             gained);
     }
 
-    public async Task<List<VideoDto>> GetVideosAsync(int channelId, bool? onlyShorts, string orderBy, int take, CancellationToken ct = default)
+    public async Task<List<VideoDto>> GetVideosAsync(
+        int channelId, bool? onlyShorts, string orderBy, string direction, int minAgeDays, int take, CancellationToken ct = default)
     {
         var q = db.Videos.AsNoTracking().Where(v => v.ChannelId == channelId);
         if (onlyShorts is not null) q = q.Where(v => v.IsShort == onlyShorts);
 
-        q = orderBy.ToLowerInvariant() switch
+        // Deja fuera los videos demasiado nuevos (todavía no tuvieron tiempo de acumular vistas).
+        if (minAgeDays > 0)
         {
-            "likes" => q.OrderByDescending(v => v.LikeCount),
-            "comments" => q.OrderByDescending(v => v.CommentCount),
-            "recent" => q.OrderByDescending(v => v.PublishedAt),
-            _ => q.OrderByDescending(v => v.ViewCount)
+            var cutoff = DateTime.UtcNow.AddDays(-minAgeDays);
+            q = q.Where(v => v.PublishedAt <= cutoff);
+        }
+
+        var asc = string.Equals(direction, "asc", StringComparison.OrdinalIgnoreCase);
+        var key = orderBy.ToLowerInvariant();
+
+        // engagement y viewsPerDay son propiedades calculadas (no son columnas): se ordenan en memoria.
+        if (key is "engagement" or "viewsperday")
+        {
+            var all = await q.ToListAsync(ct);
+            Func<Video, double> sel = key == "engagement" ? v => v.EngagementRate : v => v.ViewsPerDay;
+            var sorted = asc ? all.OrderBy(sel) : all.OrderByDescending(sel);
+            return sorted.Take(take).Select(VideoDto.From).ToList();
+        }
+
+        q = key switch
+        {
+            "likes" => asc ? q.OrderBy(v => v.LikeCount) : q.OrderByDescending(v => v.LikeCount),
+            "comments" => asc ? q.OrderBy(v => v.CommentCount) : q.OrderByDescending(v => v.CommentCount),
+            "recent" => asc ? q.OrderBy(v => v.PublishedAt) : q.OrderByDescending(v => v.PublishedAt),
+            _ => asc ? q.OrderBy(v => v.ViewCount) : q.OrderByDescending(v => v.ViewCount)
         };
 
         var list = await q.Take(take).ToListAsync(ct);

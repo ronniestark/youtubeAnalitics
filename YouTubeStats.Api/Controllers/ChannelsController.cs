@@ -42,12 +42,17 @@ public class ChannelsController(
         return summary is null ? NotFound() : Ok(summary);
     }
 
-    /// <summary>Videos del canal. orderBy: views | likes | comments | recent.</summary>
+    /// <summary>
+    /// Videos del canal. orderBy: views | likes | comments | recent | engagement | viewsPerDay;
+    /// direction: desc (más) | asc (menos); minAgeDays: ignora videos más nuevos que esos días.
+    /// </summary>
     [HttpGet("{id:int}/videos")]
     public async Task<ActionResult<List<VideoDto>>> Videos(
         int id, [FromQuery] bool? onlyShorts = null, [FromQuery] string orderBy = "views",
+        [FromQuery] string direction = "desc", [FromQuery] int minAgeDays = 0,
         [FromQuery] int take = 50, CancellationToken ct = default)
-        => Ok(await analytics.GetVideosAsync(id, onlyShorts, orderBy, Math.Clamp(take, 1, 500), ct));
+        => Ok(await analytics.GetVideosAsync(
+            id, onlyShorts, orderBy, direction, Math.Clamp(minAgeDays, 0, 3650), Math.Clamp(take, 1, 500), ct));
 
     /// <summary>Tus Shorts más vistos.</summary>
     [HttpGet("{id:int}/shorts/top")]
