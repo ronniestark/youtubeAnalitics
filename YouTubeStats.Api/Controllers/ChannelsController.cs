@@ -43,9 +43,10 @@ public class ChannelsController(
     }
 
     /// <summary>
-    /// Videos del canal. orderBy: views | likes | comments | recent | engagement | viewsPerDay;
-    /// direction: desc (más) | asc (menos); minAgeDays: ignora videos más nuevos que esos días.
+    /// Videos del canal. orderBy: views | likes | comments | recent | engagement | viewsPerDay.
+    /// direction: desc (de más a menos) | asc (de menos a más). minAgeDays: ignora los videos más nuevos que eso.
     /// </summary>
+    /// <remarks>Menos vistos: /api/channels/1/videos?orderBy=views&amp;direction=asc&amp;minAgeDays=7</remarks>
     [HttpGet("{id:int}/videos")]
     public async Task<ActionResult<List<VideoDto>>> Videos(
         int id, [FromQuery] bool? onlyShorts = null, [FromQuery] string orderBy = "views",
