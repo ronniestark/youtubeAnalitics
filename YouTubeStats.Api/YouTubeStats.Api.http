@@ -1,6 +1,82 @@
-@YouTubeStats.Api_HostAddress = http://localhost:5027
+# Pruebas rápidas de la API desde Visual Studio (botón "Enviar solicitud" sobre cada bloque).
+# Arranca la API con el perfil https. Cambia @channelId y @videoId por los tuyos (GET /api/channels).
 
-GET {{YouTubeStats.Api_HostAddress}}/weatherforecast/
+@host = https://localhost:7034
+@channelId = 1
+@videoId = 1
+
+### Canales guardados
+GET {{host}}/api/channels
 Accept: application/json
 
-###
+### Sincronizar tu canal (gasta poca cuota: 1 unidad por cada 50 videos)
+POST {{host}}/api/channels/sync
+Content-Type: application/json
+
+{ "idOrHandle": "@tucanal", "isOwned": true }
+
+### Resumen del canal (últimos 90 días)
+GET {{host}}/api/channels/{{channelId}}/summary?daysBack=90
+
+### Más vistos
+GET {{host}}/api/channels/{{channelId}}/videos?orderBy=views&direction=desc&take=50
+
+### Menos vistos (sin contar los de la última semana)
+GET {{host}}/api/channels/{{channelId}}/videos?orderBy=views&direction=asc&minAgeDays=7&take=50
+
+### Solo Shorts, por vistas al día
+GET {{host}}/api/channels/{{channelId}}/videos?onlyShorts=true&orderBy=viewsPerDay
+
+### Tus Shorts más vistos del último año
+GET {{host}}/api/channels/{{channelId}}/shorts/top?daysBack=365&take=10
+
+### Historial del canal (una fila por sincronización)
+GET {{host}}/api/channels/{{channelId}}/history?days=90
+
+### En crecimiento (vistas ganadas en los últimos 7 días)
+GET {{host}}/api/channels/{{channelId}}/videos/growing?windowDays=7&take=30
+
+### Muertos: más de 30 días y menos de 1 vista al día en las últimas 2 semanas
+GET {{host}}/api/channels/{{channelId}}/videos/dead?windowDays=14&minAgeDays=30&maxViewsPerDay=1
+
+### Detalle de un video con su historial
+GET {{host}}/api/videos/{{videoId}}
+
+### Suscriptores por video, últimos 28 días (necesita conectar YouTube; si no, responde 401)
+GET {{host}}/api/channels/{{channelId}}/analytics/subscribers?days=28
+
+### Suscriptores por video en un rango de fechas
+GET {{host}}/api/channels/{{channelId}}/analytics/subscribers?from=2026-10-01&to=2026-10-31
+
+### Estado de la conexión con YouTube Analytics
+GET {{host}}/api/auth/youtube/status
+
+### Conectar YouTube: abre esta URL en el NAVEGADOR (no aquí), porque pasa por la pantalla de Google
+# https://localhost:7034/api/auth/youtube/login?returnUrl=/suscriptores
+
+### Desconectar YouTube (también revoca el permiso en Google)
+POST {{host}}/api/auth/youtube/disconnect
+
+### Buscar Shorts virales (gasta cuota: ~101 unidades por cada 50 resultados)
+POST {{host}}/api/shorts/viral/sync
+Content-Type: application/json
+
+{ "query": "minecraft", "regionCode": "MX", "daysBack": 7, "maxResults": 50 }
+
+### Tendencias de los Shorts ya guardados (no gasta cuota)
+GET {{host}}/api/shorts/trends?query=minecraft&regionCode=MX&daysBack=7&take=24
+
+### Búsquedas de Shorts que ya hiciste
+GET {{host}}/api/shorts/searches?take=10
+
+### Shorts virales guardados (sin filtrar por búsqueda)
+GET {{host}}/api/shorts/viral?daysBack=14&take=25
+
+### Generar consejos e ideas
+POST {{host}}/api/channels/{{channelId}}/recommendations/generate
+
+### Consejos e ideas guardados
+GET {{host}}/api/channels/{{channelId}}/recommendations
+
+### Estado de la sincronización automática
+GET {{host}}/api/system/status

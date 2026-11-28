@@ -44,36 +44,31 @@ public class AnalyticsService(AppDbContext db) : IAnalyticsService
     {
         var q = db.Videos.AsNoTracking().Where(v => v.ChannelId == channelId);
         if (onlyShorts is not null) q = q.Where(v => v.IsShort == onlyShorts);
-
-        // Deja fuera los videos demasiado nuevos (todavía no tuvieron tiempo de acumular vistas).
         if (minAgeDays > 0)
         {
-            var cutoff = DateTime.UtcNow.AddDays(-minAgeDays);
-            q = q.Where(v => v.PublishedAt <= cutoff);
+            var publishedBefore = DateTime.UtcNow.AddDays(-minAgeDays);
+            q = q.Where(v => v.PublishedAt <= publishedBefore);
         }
 
-        var asc = string.Equals(direction, "asc", StringComparison.OrdinalIgnoreCase);
-        var key = orderBy.ToLowerInvariant();
+        // Un canal tiene cientos de videos como mucho: ordenar en memoria permite usar
+        // EngagementRate y ViewsPerDay, que se calculan en C# y no son columnas de la tabla.
+        var list = await q.ToListAsync(ct);
 
-        // engagement y viewsPerDay son propiedades calculadas (no son columnas): se ordenan en memoria.
-        if (key is "engagement" or "viewsperday")
+        Func< Video, double> key = orderBy.ToLowerInvariant() switch
         {
-            var all = await q.ToListAsync(ct);
-            Func<Video, double> sel = key == "engagement" ? v => v.EngagementRate : v => v.ViewsPerDay;
-            var sorted = asc ? all.OrderBy(sel) : all.OrderByDescending(sel);
-            return sorted.Take(take).Select(VideoDto.From).ToList();
-        }
-
-        q = key switch
-        {
-            "likes" => asc ? q.OrderBy(v => v.LikeCount) : q.OrderByDescending(v => v.LikeCount),
-            "comments" => asc ? q.OrderBy(v => v.CommentCount) : q.OrderByDescending(v => v.CommentCount),
-            "recent" => asc ? q.OrderBy(v => v.PublishedAt) : q.OrderByDescending(v => v.PublishedAt),
-            _ => asc ? q.OrderBy(v => v.ViewCount) : q.OrderByDescending(v => v.ViewCount)
+            "likes" => v => v.LikeCount,
+            "comments" => v => v.CommentCount,
+            "recent" => v => v.PublishedAt.Ticks,
+            "engagement" => v => v.EngagementRate,
+            "viewsperday" => v => v.ViewsPerDay,
+            _ => v => v.ViewCount
         };
 
-        var list = await q.Take(take).ToListAsync(ct);
-        return list.Select(VideoDto.From).ToList();
+        var ordered = direction.Equals("asc", StringComparison.OrdinalIgnoreCase)
+            ? list.OrderBy(key)
+            : list.OrderByDescending(key);
+
+        return ordered.ThenByDescending(v => v.PublishedAt).Take(take).Select(VideoDto.From).ToList();
     }
 
     public async Task<List<VideoDto>> GetTopShortsAsync(int channelId, int daysBack, int take, CancellationToken ct = default)
@@ -89,7 +84,7 @@ public class AnalyticsService(AppDbContext db) : IAnalyticsService
 
     // ---------- cálculos en memoria ----------
 
-    internal static FormatStatsDto Stats(List<Video> v) => v.Count == 0
+    internal static FormatStatsDto Stats(List< Video> v) => v.Count == 0
         ? new FormatStatsDto(0, 0, 0, 0, 0)
         : new FormatStatsDto(
             v.Count,
@@ -99,7 +94,7 @@ public class AnalyticsService(AppDbContext db) : IAnalyticsService
             Math.Round(v.Average(x => x.DurationSeconds), 0));
 
     /// <summary>Día + hora (UTC) en que se publicaron los videos con más vistas promedio.</summary>
-    internal static List<PublishSlotDto> BestPublishSlots(List<Video> videos) => videos
+    internal static List<PublishSlotDto> BestPublishSlots(List< Video> videos) => videos
         .GroupBy(v => new { v.PublishedAt.DayOfWeek, v.PublishedAt.Hour })
         .Where(g => g.Count() >= 2)                 // evita conclusiones con un solo video
         .Select(g => new PublishSlotDto(
@@ -109,7 +104,7 @@ public class AnalyticsService(AppDbContext db) : IAnalyticsService
         .ToList();
 
     /// <summary>Palabras de títulos/tags que aparecen en los videos con más vistas promedio.</summary>
-    internal static List<KeywordStatDto> TopKeywords(List<Video> videos, int minVideos = 2, int take = 15) => videos
+    internal static List<KeywordStatDto> TopKeywords(List< Video> videos, int minVideos = 2, int take = 15) => videos
         .SelectMany(v => TextAnalysis.ExtractKeywords(v.Title, v.Tags).Select(k => (k, v.ViewCount)))
         .GroupBy(x => x.k)
         .Where(g => g.Count() >= minVideos)

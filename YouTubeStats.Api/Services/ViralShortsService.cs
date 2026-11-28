@@ -28,7 +28,7 @@ public class ViralShortsService(
             .Where(v => ids.Contains(v.YouTubeVideoId))
             .ToDictionaryAsync(v => v.YouTubeVideoId, ct);
 
-        var result = new List<Video>();
+        var result = new List< Video>();
         foreach (var ytv in ytVideos)
         {
             if (!existing.TryGetValue(ytv.Id, out var video))
@@ -38,6 +38,12 @@ public class ViralShortsService(
             }
 
             VideoMapper.Apply(video, ytv, _opt.ShortMaxDurationSeconds);
+            if (video.Source == VideoSource.ViralSearch)
+            {
+                // Guardamos qué búsqueda lo encontró para filtrar las tendencias por tema y país
+                video.DiscoveryQuery = string.IsNullOrWhiteSpace(request.Query) ? null : request.Query.Trim();
+                video.DiscoveryRegion = string.IsNullOrWhiteSpace(request.RegionCode) ? null : request.RegionCode.Trim().ToUpperInvariant();
+            }
             video.Snapshots.Add(new VideoStatsSnapshot
             {
                 ViewCount = video.ViewCount,
@@ -47,13 +53,6 @@ public class ViralShortsService(
 
             // "videoDuration=short" de YouTube es < 4 min; nos quedamos solo con los Shorts reales.
             if (video.IsShort) result.Add(video);
-
-            if (video.Source == VideoSource.ViralSearch)
-            {
-                // Guardamos qué búsqueda lo encontró para filtrar las tendencias por tema y país
-                video.DiscoveryQuery = string.IsNullOrWhiteSpace(request.Query) ? null : request.Query.Trim();
-                video.DiscoveryRegion = string.IsNullOrWhiteSpace(request.RegionCode) ? null : request.RegionCode.Trim().ToUpperInvariant();
-            }
         }
 
         await db.SaveChangesAsync(ct);

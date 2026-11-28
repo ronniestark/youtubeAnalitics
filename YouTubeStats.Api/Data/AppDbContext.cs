@@ -6,17 +6,16 @@ namespace YouTubeStats.Api.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<Channel> Channels => Set<Channel>();
-    public DbSet<Video> Videos => Set<Video>();
+    public DbSet< Video> Videos => Set< Video>();
     public DbSet<VideoStatsSnapshot> VideoStatsSnapshots => Set<VideoStatsSnapshot>();
     public DbSet<ChannelStatsSnapshot> ChannelStatsSnapshots => Set<ChannelStatsSnapshot>();
     public DbSet<ContentRecommendation> ContentRecommendations => Set<ContentRecommendation>();
     public DbSet<YouTubeAuthToken> YouTubeAuthTokens => Set<YouTubeAuthToken>();
 
-    // Todas las fechas se leen como UTC (con "Z" en el JSON) en vez de Kind.Unspecified.
+    /// <summary>Todas las fechas se leen como UTC (ver UtcDateTimeConverter).</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
-        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -34,7 +33,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         // ---------- Video ----------
-        modelBuilder.Entity<Video>(e =>
+        modelBuilder.Entity< Video>(e =>
         {
             e.HasIndex(v => v.YouTubeVideoId).IsUnique();
             e.HasIndex(v => new { v.IsShort, v.ViewCount });   // para "Shorts más vistos"
@@ -50,6 +49,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(v => v.Source).HasConversion<string>().HasMaxLength(20);
             e.Property(v => v.DiscoveryQuery).HasMaxLength(200);
             e.Property(v => v.DiscoveryRegion).HasMaxLength(8);
+            e.HasIndex(v => new { v.Source, v.PublishedAt });   // para "Tendencias en Shorts"
 
             // Las propiedades calculadas no son columnas
             e.Ignore(v => v.EngagementRate);
@@ -94,16 +94,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
              .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ---------- Token OAuth de YouTube Analytics (una sola cuenta conectada) ----------
+        // ---------- OAuth de YouTube Analytics ----------
         modelBuilder.Entity<YouTubeAuthToken>(e =>
         {
             e.HasIndex(t => t.YouTubeChannelId).IsUnique();
             e.Property(t => t.YouTubeChannelId).HasMaxLength(64).IsRequired();
-            e.Property(t => t.ChannelTitle).HasMaxLength(200).IsRequired();
-            // Los tokens cifrados con Data Protection son más largos que el token original.
-            e.Property(t => t.ProtectedRefreshToken).IsRequired();   // nvarchar(max)
-            e.Property(t => t.ProtectedAccessToken);                 // nvarchar(max)
-            e.Property(t => t.Scopes).HasMaxLength(1000).IsRequired();
+            e.Property(t => t.ChannelTitle).HasMaxLength(200);
+            e.Property(t => t.ProtectedRefreshToken).HasMaxLength(4000).IsRequired();
+            e.Property(t => t.Scopes).HasMaxLength(1000);
+            // ProtectedAccessToken queda como nvarchar(max): el texto cifrado puede ser largo
         });
     }
 }
