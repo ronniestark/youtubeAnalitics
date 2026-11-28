@@ -47,7 +47,7 @@ public class ViralShortsService(
 
             // "videoDuration=short" de YouTube es < 4 min; nos quedamos solo con los Shorts reales.
             if (video.IsShort) result.Add(video);
-             VideoMapper.Apply(video, ytv, _opt.ShortMaxDurationSeconds);
+
             if (video.Source == VideoSource.ViralSearch)
             {
                 // Guardamos qué búsqueda lo encontró para filtrar las tendencias por tema y país
